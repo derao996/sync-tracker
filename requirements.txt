@@ -1,0 +1,24 @@
+# BTC 自动交易系统 — 核心依赖
+# 安装: pip install -r requirements.txt
+
+# ── 交易所 API ──
+aiohttp>=3.9.0
+aiohttp-socks>=0.9.0      # SOCKS5 代理支持（simulate_live.py 可选）
+
+# ── 数据处理 ──
+numpy>=1.26.0
+
+# ── 配置 ──
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# ── 数据库 ──
+aiosqlite>=0.19.0
+
+# ── 日志 ──
+loguru>=0.7.0
+
+# ── 测试 ──
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

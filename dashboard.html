@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC 多周期共振交易系统 · 控制面板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f1119;
+  --panel: #1a1d2e;
+  --card: #232738;
+  --border: #2a2d3e;
+  --text: #e1e4ed;
+  --sub: #8b8fa3;
+  --green: #00d4aa;
+  --red: #ff4d6a;
+  --gold: #f0b90b;
+  --blue: #4da6ff;
+  --purple: #a78bfa;
+  --orange: #ff8c42;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, 'Microsoft YaHei', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ── Top Bar ── */
+#topbar {
+  height: 52px;
+  background: var(--panel);
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  padding:0 20px;
+  gap:20px;
+  z-index:100;
+}
+#topbar .logo { font-size:18px; font-weight:700; color:var(--gold); letter-spacing:1px; }
+#topbar .status-dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+#topbar .info { font-size:13px; color:var(--sub); margin-left:auto; }
+#topbar .info span { color:var(--text); font-weight:600; margin:0 4px; }
+#topbar select, #topbar button {
+  padding:6px 14px; border-radius:6px; border:1px solid var(--border);
+  background:var(--card); color:var(--text); cursor:pointer; font-size:13px;
+}
+#topbar button:hover { background:var(--border); }
+#topbar .mode-badge { padding:3px 10px; border-radius:4px; font-size:11px; font-weight:700; }
+.mode-sim { background:#1a3a2a; color:var(--green); }
+.mode-live { background:#3a1a1a; color:var(--red); }
+
+/* ── Layout ── */
+#app {
+  display:grid;
+  grid-template-columns: 380px 1fr;
+  height: calc(100vh - 52px);
+  gap:0;
+}
+#sidebar {
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  overflow-y:auto;
+  padding:12px;
+}
+#main { overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+
+/* ── Sidebar ── */
+.cat-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 12px; background:var(--card); border-radius:8px;
+  cursor:pointer; margin-bottom:4px; font-size:14px; font-weight:600;
+  border-left:3px solid transparent; transition:.2s;
+}
+.cat-header:hover { border-left-color:var(--gold); }
+.cat-header .arrow { font-size:12px; transition:.2s; color:var(--sub); }
+.cat-header.open .arrow { transform:rotate(180deg); }
+.cat-header .sensitive::after { content:' 🔴'; font-size:10px; }
+
+.cat-body { display:none; padding:4px 0 12px 8px; }
+.cat-body.show { display:block; }
+
+.param-row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:7px 10px; margin:2px 0; border-radius:6px; transition:.15s;
+}
+.param-row:hover { background:var(--card); }
+.param-label { font-size:12px; color:var(--sub); min-width:70px; }
+.param-desc { font-size:11px; color:var(--sub); margin-left:8px; cursor:help; }
+.param-desc:hover { color:var(--gold); }
+.param-tip {
+  display:none; position:absolute; background:var(--card); border:1px solid var(--border);
+  padding:8px 12px; border-radius:6px; font-size:11px; max-width:220px;
+  z-index:10; box-shadow:var(--shadow); color:var(--sub); line-height:1.5;
+}
+.param-row:hover .param-tip { display:block; }
+input[type=range] {
+  width:90px; accent-color:var(--gold); margin:0 6px;
+}
+.param-val {
+  font-size:13px; font-weight:700; min-width:55px; text-align:right;
+  color:var(--gold);
+}
+input[type=number] {
+  width:68px; padding:3px 6px; border-radius:4px; border:1px solid var(--border);
+  background:var(--bg); color:var(--gold); font-size:13px; text-align:center;
+}
+
+/* ── Cards ── */
+.card {
+  background:var(--card); border-radius:var(--radius); border:1px solid var(--border);
+  padding:16px; box-shadow:var(--shadow);
+}
+.card-title {
+  font-size:14px; font-weight:700; margin-bottom:12px; padding-bottom:8px;
+  border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px;
+}
+.card-title .icon { font-size:18px; }
+
+/* ── Charts Area ── */
+#charts-row {
+  display:grid;
+  grid-template-columns: 1fr 360px;
+  gap:12px;
+}
+#chart-container { position:relative; }
+#chart-container canvas { width:100% !important; }
+
+/* ── Status Panels ── */
+#status-row {
+  display:grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:12px;
+}
+
+.status-item {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:13px;
+}
+.status-label { color:var(--sub); }
+.status-val { font-weight:700; }
+.status-val.bullish { color:var(--green); }
+.status-val.bearish { color:var(--red); }
+.status-val.neutral { color:var(--gold); }
+
+/* ── Position Visualization ── */
+#pos-viz {
+  position:relative; width:100%; height:140px; margin:8px 0;
+}
+.pos-bar { position:absolute; height:4px; width:100%; bottom:0; background:var(--border); border-radius:2px; }
+.pos-entry { position:absolute; width:2px; height:30px; background:var(--text); bottom:-13px; }
+.pos-stop { position:absolute; width:2px; height:20px; background:var(--red); bottom:-8px; }
+.pos-tp { position:absolute; width:2px; height:20px; background:var(--green); bottom:-8px; }
+.pos-trail { position:absolute; width:2px; height:24px; background:var(--orange); bottom:-10px; animation:trailGlow 1.5s ease-in-out infinite; }
+.pos-price { position:absolute; width:2px; height:60px; background:var(--cyan); bottom:-10px; }
+.pos-peak { position:absolute; width:1px; height:15px; background:var(--purple); bottom:-5px; }
+.pos-label { position:absolute; font-size:9px; white-space:nowrap; }
+.pos-label.entry { color:var(--text); }
+.pos-label.stop { color:var(--red); }
+.pos-label.tp { color:var(--green); }
+.pos-label.trail { color:var(--orange); }
+.pos-label.price { color:var(--cyan); }
+.pos-label.peak { color:var(--purple); }
+@keyframes trailGlow { 0%,100%{opacity:0.6} 50%{opacity:1} }
+
+/* ── Signal Log ── */
+#signal-log {
+  max-height:260px; overflow-y:auto; font-size:12px; line-height:1.8;
+  font-family:'JetBrains Mono','Consolas',monospace;
+}
+.log-entry { padding:3px 8px; border-radius:4px; margin:2px 0; }
+.log-entry.signal { background:rgba(240,185,11,0.08); border-left:3px solid var(--gold); }
+.log-entry.entry { background:rgba(0,212,170,0.08); border-left:3px solid var(--green); }
+.log-entry.exit { background:rgba(255,77,106,0.08); border-left:3px solid var(--red); }
+.log-entry.info { color:var(--sub); }
+.log-time { color:var(--sub); margin-right:8px; font-size:11px; }
+
+/* ── 参数提示弹窗 ── */
+.param-tooltip {
+  position:relative; display:inline-flex; align-items:center;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+/* ── 激活脉冲动画 ── */
+.activated-badge {
+  display:inline-block; padding:2px 10px; border-radius:10px; font-size:11px;
+  font-weight:700; animation:pulse 1.5s infinite;
+}
+.activated-badge.on { background:rgba(0,212,170,0.2); color:var(--green); }
+.activated-badge.off { background:rgba(139,143,163,0.15); color:var(--sub); }
+
+/* ── Executed Trades Table ── */
+#trades-table {
+  width:100%; border-collapse:collapse; font-size:12px; margin-top:4px;
+}
+#trades-table th, #trades-table td {
+  padding:6px 8px; text-align:right; border-bottom:1px solid rgba(255,255,255,0.05);
+  white-space:nowrap;
+}
+#trades-table th {
+  color:var(--sub); font-weight:600; font-size:11px; text-align:right;
+  position:sticky; top:0; background:var(--card); z-index:1;
+}
+#trades-table th:first-child, #trades-table td:first-child { text-align:left; }
+#trades-table td.dir-long { color:var(--green); font-weight:700; }
+#trades-table td.dir-short { color:var(--red); font-weight:700; }
+#trades-table td.profit { color:var(--green); font-weight:700; }
+#trades-table td.loss { color:var(--red); font-weight:700; }
+#trades-table tr:hover { background:rgba(255,255,255,0.03); }
+
+/* ── Toggle 开关 ── */
+.toggle-switch { position:relative; display:inline-block; width:40px; height:22px; }
+.toggle-switch input { opacity:0; width:0; height:0; }
+.toggle-slider {
+  position:absolute; cursor:pointer; top:0;left:0;right:0;bottom:0;
+  background:var(--border); border-radius:22px; transition:.2s;
+}
+.toggle-slider:before {
+  content:''; position:absolute; height:16px; width:16px; left:3px; bottom:3px;
+  background:var(--sub); border-radius:50%; transition:.2s;
+}
+input:checked + .toggle-slider { background:var(--blue); }
+input:checked + .toggle-slider:before { transform:translateX(18px); background:#fff; }
+
+/* ── 筛选/导出栏 ── */
+#trades-filter {
+  display:flex; align-items:center; gap:10px; padding:8px 0 4px; flex-wrap:wrap;
+}
+#trades-filter .filter-group {
+  display:flex; align-items:center; gap:4px; font-size:12px; color:var(--sub);
+}
+#trades-filter .filter-group .label { margin-right:2px; }
+#trades-filter .filter-btn {
+  padding:3px 10px; border-radius:4px; border:1px solid var(--border);
+  background:var(--card); color:var(--sub); cursor:pointer; font-size:12px;
+  transition:all .15s;
+}
+#trades-filter .filter-btn.active {
+  background:var(--blue); color:var(--bg); border-color:var(--blue); font-weight:700;
+}
+#trades-filter .filter-btn:hover:not(.active) { border-color:var(--text); color:var(--text); }
+#trades-filter .export-group { margin-left:auto; display:flex; gap:6px; }
+#trades-filter .export-btn {
+  padding:3px 12px; border-radius:4px; border:1px solid var(--green);
+  background:transparent; color:var(--green); cursor:pointer; font-size:11px; font-weight:600;
+  transition:all .15s;
+}
+#trades-filter .export-btn:hover { background:var(--green); color:var(--bg); }
+#trades-filter .export-btn.json { border-color:var(--gold); color:var(--gold); }
+#trades-filter .export-btn.json:hover { background:var(--gold); color:var(--bg); }
+
+/* ── Responsive ── */
+@media(max-width:1200px) {
+  #app { grid-template-columns: 1fr; }
+  #sidebar { display:none; }
+  #charts-row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ Top Bar ═══ -->
+<div id="topbar">
+  <div class="logo">⚡ BTC 多周期共振交易</div>
+  <div class="status-dot" id="statusDot"></div>
+  <span id="connStatus" style="font-size:12px;color:var(--sub)">模拟运行中</span>
+  <span class="mode-badge mode-sim" id="modeBadge">SIM</span>
+  <select id="speedSelect" style="width:90px;">
+    <option value="500">0.5x</option>
+    <option value="1000" selected>1x</option>
+    <option value="2000">2x</option>
+    <option value="4000">4x</option>
+  </select>
+  <button onclick="toggleSimulation()" id="simBtn">⏸ 暂停</button>
+  <button onclick="resetSimulation()">↺ 重置</button>
+  <input type="file" id="jsonFile" accept="application/json,.json" style="display:none" onchange="loadJsonFile(event)">
+  <button onclick="document.getElementById('jsonFile').click()">📂 加载JSON</button>
+  <button onclick="exitReplay()" id="exitReplayBtn" style="display:none;">🟢 实时模拟</button>
+  <div class="info">
+    💰 资金: <span id="capitalDisplay">1,000.00</span> USDT |
+    📊 盈亏: <span id="pnlDisplay" style="color:var(--green)">+0.00</span> |
+    🏆 交易: <span id="tradeCount">0</span>笔
+  </div>
+</div>
+
+<!-- ═══ Main Layout ═══ -->
+<div id="app">
+
+<!-- ── Left Sidebar: Parameter Panel ── -->
+<div id="sidebar">
+  <h3 style="font-size:15px;margin-bottom:10px;color:var(--gold)">⚙ 策略参数配置</h3>
+
+  <!-- 1. 大周期趋势判定 -->
+  <div class="cat-header open" onclick="toggleCat(this)">
+    📈 趋势判定 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body show" id="cat-trend">
+
+    <div class="param-row">
+      <span class="param-label">大周期</span>
+      <select id="big_trend_timeframe" onchange="onParamChange()" style="padding:3px 6px;border-radius:4px;background:var(--bg);color:var(--gold);border:1px solid var(--border);font-size:12px;">
+        <option value="2h">2小时</option>
+        <option value="4h" selected>4小时</option>
+        <option value="6h">6小时</option>
+        <option value="1d">日线</option>
+      </select>
+      <span class="param-tip" style="position:relative;display:inline;">ⓘ
+        <div class="param-tip" style="bottom:100%;left:50%;transform:translateX(-50%);">基准K线周期，用于判定全局趋势方向。周期越大趋势越可靠，但交易频率越低。</div>
+      </span>
+    </div>
+
+    <div class="param-row">
+      <span class="param-label">回溯K线</span>
+      <input type="range" id="trend_lookback_bars" min="10" max="40" value="20" step="1" oninput="syncRangeNum(this,'trend_lookback_bars_num')">
+      <input type="number" id="trend_lookback_bars_num" min="10" max="40" value="20" onchange="syncNumRange(this,'trend_lookback_bars')">
+      <span class="param-tip">ⓘ<div class="param-tip">回溯K线根数。越小趋势切换越灵敏（假信号多），越大越滞后（信号少）。范围：10-40</div></span>
+    </div>
+
+    <div class="param-row">
+      <span class="param-label">均线周期</span>
+      <input type="range" id="ma_trend_period" min="20" max="100" value="50" step="5" oninput="syncRangeNum(this,'ma_trend_period_num')">
+      <input type="number" id="ma_trend_period_num" min="20" max="100" value="50" onchange="syncNumRange(this,'ma_trend_period')">
+      <span class="param-tip">ⓘ<div class="param-tip">MA均线周期，辅助确认趋势方向。周期越小越灵敏。范围：20-100</div></span>
+    </div>
+
+    <div class="param-row">
+      <span class="param-label">有效突破阈值 🔴</span>
+      <input type="range" id="breakout_threshold_pct" min="0.1" max="1.0" value="0.4" step="0.05" oninput="syncRangeNum(this,'breakout_threshold_pct_num')">
+      <input type="number" id="breakout_threshold_pct_num" min="0.1" max="1.0" value="0.4" step="0.05" onchange="syncNumRange(this,'breakout_threshold_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>判定有效突破/跌破的收盘价偏离百分比。越小假突破越多，越大越保守。建议：0.3%-0.5%</div></span>
+    </div>
+
+    <div class="param-row">
+      <span class="param-label">震幅阈值</span>
+      <input type="range" id="range_threshold_pct" min="1" max="5" value="2.5" step="0.1" oninput="syncRangeNum(this,'range_threshold_pct_num')">
+      <input type="number" id="range_threshold_pct_num" min="1" max="5" value="2.5" step="0.1" onchange="syncNumRange(this,'range_threshold_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip">判定震荡行情的价格波动幅度。波动小于此值视为震荡，不开仓。越小越容易判定震荡。建议：2%-3%</div></span>
+    </div>
+  </div>
+
+  <!-- 2. 支撑压力位 -->
+  <div class="cat-header" onclick="toggleCat(this)">
+    🎯 支撑压力位 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body" id="cat-srl">
+    <div class="param-row">
+      <span class="param-label">摆动窗口 🔴</span>
+      <input type="range" id="swing_lookback" min="2" max="10" value="5" step="1" oninput="syncRangeNum(this,'swing_lookback_num')">
+      <input type="number" id="swing_lookback_num" min="2" max="10" value="5" onchange="syncNumRange(this,'swing_lookback')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>识别局部高低点时比较前后K线数。越小点位越多（噪音大），越大点位越少（关键但信号少）。建议：3-7</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">价位容差 🔴</span>
+      <input type="range" id="price_tolerance_pct" min="0.1" max="0.8" value="0.3" step="0.05" oninput="syncRangeNum(this,'price_tolerance_pct_num')">
+      <input type="number" id="price_tolerance_pct_num" min="0.1" max="0.8" value="0.3" step="0.05" onchange="syncNumRange(this,'price_tolerance_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>当前价与关键位的最大允许偏差。越大越容易触发入场（交易多），但点位精准度低。建议：0.2%-0.4%</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">保留数量</span>
+      <input type="range" id="max_levels_count" min="2" max="8" value="4" step="1" oninput="syncRangeNum(this,'max_levels_count_num')">
+      <input type="number" id="max_levels_count_num" min="2" max="8" value="4" onchange="syncNumRange(this,'max_levels_count')">
+      <span class="param-tip">ⓘ<div class="param-tip">保留最近N个有效支撑/压力位。越多可选位置越多，但远期点位有效性差。建议：3-5</div></span>
+    </div>
+  </div>
+
+  <!-- 3. 入场信号 -->
+  <div class="cat-header" onclick="toggleCat(this)">
+    🚀 入场信号 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body" id="cat-entry">
+    <div class="param-row">
+      <span class="param-label">入场周期</span>
+      <select id="entry_timeframe" onchange="onParamChange()" style="padding:3px 6px;border-radius:4px;background:var(--bg);color:var(--gold);border:1px solid var(--border);font-size:12px;">
+        <option value="3m">3分钟</option>
+        <option value="5m" selected>5分钟</option>
+        <option value="15m">15分钟</option>
+        <option value="30m">30分钟</option>
+      </select>
+    </div>
+    <div class="param-row">
+      <span class="param-label">影线/实体比</span>
+      <input type="range" id="wick_body_ratio" min="1.0" max="3.5" value="2.0" step="0.1" oninput="syncRangeNum(this,'wick_body_ratio_num')">
+      <input type="number" id="wick_body_ratio_num" min="1.0" max="3.5" value="2.0" step="0.1" onchange="syncNumRange(this,'wick_body_ratio')">
+      <span class="param-tip">ⓘ<div class="param-tip">锤子线/流星线影线至少是实体的几倍。越大形态越标准，信号越少。建议：1.5-2.5</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">放量倍数</span>
+      <input type="range" id="volume_multiplier" min="0" max="2.5" value="1.2" step="0.1" oninput="syncRangeNum(this,'volume_multiplier_num')">
+      <input type="number" id="volume_multiplier_num" min="0" max="2.5" value="1.2" step="0.1" onchange="syncNumRange(this,'volume_multiplier')">
+      <span class="param-tip">ⓘ<div class="param-tip">信号K线成交量需≥均值的N倍。0=关闭放量校验。越高信号质量越好但机会越少。建议：1.0-1.5</div></span>
+    </div>
+  </div>
+
+  <!-- 4. 风控 -->
+  <div class="cat-header" onclick="toggleCat(this)">
+    🛡 风险控制 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body" id="cat-risk">
+    <div class="param-row">
+      <span class="param-label">止损缓冲 🔴</span>
+      <input type="range" id="stop_loss_buffer_pct" min="0.05" max="0.4" value="0.15" step="0.01" oninput="syncRangeNum(this,'stop_loss_buffer_pct_num')">
+      <input type="number" id="stop_loss_buffer_pct_num" min="0.05" max="0.4" value="0.15" step="0.01" onchange="syncNumRange(this,'stop_loss_buffer_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>止损位在信号K极值外的额外安全距离。越大止损越宽（被扫概率低但单次亏损大）。建议：0.1%-0.2%</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">最低盈亏比 🔴</span>
+      <input type="range" id="min_risk_reward_ratio" min="1.0" max="3.0" value="1.8" step="0.1" oninput="syncRangeNum(this,'min_risk_reward_ratio_num')">
+      <input type="number" id="min_risk_reward_ratio_num" min="1.0" max="3.0" value="1.8" step="0.1" onchange="syncNumRange(this,'min_risk_reward_ratio')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>开仓前必须满足的盈亏比下限。要求越高交易机会越少，但长期期望越优。建议：1.5-2.5</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">单笔风险 🔴</span>
+      <input type="range" id="single_trade_risk_pct" min="0.3" max="3.0" value="1.0" step="0.1" oninput="syncRangeNum(this,'single_trade_risk_pct_num')">
+      <input type="number" id="single_trade_risk_pct_num" min="0.3" max="3.0" value="1.0" step="0.1" onchange="syncNumRange(this,'single_trade_risk_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>单笔交易最大亏损占账户总资金比例。越高仓位越重、波动越大、爆仓风险越高。建议：0.5%-2%</div></span>
+    </div>
+  </div>
+
+  <!-- 4b. 仓位管理 -->
+  <div class="cat-header" onclick="toggleCat(this)">
+    ⚡ 仓位管理 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body" id="cat-position-size">
+    <div class="param-row" style="justify-content:flex-start;gap:12px;">
+      <span class="param-label">手动指定</span>
+      <label class="toggle-switch">
+        <input type="checkbox" id="manual_position_size" onchange="toggleManualSize()">
+        <span class="toggle-slider"></span>
+      </label>
+      <span style="font-size:11px;color:var(--sub);" id="manualSizeHint">关闭则按单笔风险反算</span>
+    </div>
+    <div id="manual-size-group" style="display:none;">
+      <div class="param-row">
+        <span class="param-label">数量(USDT)</span>
+        <input type="range" id="manual_size_usdt" min="100" max="10000" value="2750" step="50" oninput="syncRangeNum(this,'manual_size_usdt_num'); updateSizeHint();">
+        <input type="number" id="manual_size_usdt_num" min="100" max="10000" value="2750" step="50" onchange="syncNumRange(this,'manual_size_usdt'); updateSizeHint();">
+        <span class="param-tip">ⓘ<div class="param-tip"><b>委托的名义价值(USDT)。</b>内部自动换算为合约张数 = 金额 ÷ 入场价。范围 100-10000</div></span>
+      </div>
+      <div class="param-row" style="justify-content:flex-start;gap:8px;">
+        <span style="font-size:11px;color:var(--sub);" id="sizeHint">≈ 0.055 张合约</span>
+      </div>
+      <div class="param-row">
+        <span class="param-label">开仓杠杆</span>
+        <input type="range" id="manual_leverage" min="1" max="20" value="5" step="1" oninput="syncRangeNum(this,'manual_leverage_num')">
+        <input type="number" id="manual_leverage_num" min="1" max="20" value="5" step="1" onchange="syncNumRange(this,'manual_leverage')">
+        <span class="param-tip">ⓘ<div class="param-tip"><b>交易所杠杆倍数。</b>如 5x 表示用 1/5 保证金撬动全额仓位。越高风险越大。币安永续: 1-125x</div></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 持仓策略 -->
+  <div class="cat-header" onclick="toggleCat(this)">
+    📊 持仓追踪 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body" id="cat-pos">
+    <div class="param-row">
+      <span class="param-label">激活阈值 🔴</span>
+      <input type="range" id="trail_activate_pct" min="0.3" max="2.0" value="0.8" step="0.1" oninput="syncRangeNum(this,'trail_activate_pct_num')">
+      <input type="number" id="trail_activate_pct_num" min="0.3" max="2.0" value="0.8" step="0.1" onchange="syncNumRange(this,'trail_activate_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>浮盈到达此比例后启动追踪止损锁盈。越小锁盈越早（保本快），也越容易被洗出。建议：0.5%-1.5%</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">跟随比例</span>
+      <input type="range" id="trail_ratio" min="0.5" max="2.0" value="1.0" step="0.1" oninput="syncRangeNum(this,'trail_ratio_num')">
+      <input type="number" id="trail_ratio_num" min="0.5" max="2.0" value="1.0" step="0.1" onchange="syncNumRange(this,'trail_ratio')">
+      <span class="param-tip">ⓘ<div class="param-tip">止损跟随价格移动的比例。1.0=1:1同步。小于1宽松（拿得住），大于1紧跟（锁得快）。建议：0.8-1.2</div></span>
+    </div>
+    <div class="param-row">
+      <span class="param-label">回撤止盈 🔴</span>
+      <input type="range" id="peak_drawdown_pct" min="0.2" max="1.5" value="0.4" step="0.05" oninput="syncRangeNum(this,'peak_drawdown_pct_num')">
+      <input type="number" id="peak_drawdown_pct_num" min="0.2" max="1.5" value="0.4" step="0.05" onchange="syncNumRange(this,'peak_drawdown_pct')">
+      <span class="param-tip">ⓘ<div class="param-tip"><b>高敏感！</b>价格从持仓极值回撤此比例立即全仓平仓。越大拿得住趋势，但回吐利润多。建议：0.3%-0.8%</div></span>
+    </div>
+  </div>
+
+  <!-- 6. 异常过滤 -->
+  <div class="cat-header" onclick="toggleCat(this)">
+    ⚠ 异常过滤 <span class="arrow">▼</span>
+  </div>
+  <div class="cat-body" id="cat-filter">
+    <div class="param-row">
+      <span class="param-label">ATR异常倍数</span>
+      <input type="range" id="atr_abnormal_multiplier" min="1.5" max="4.0" value="2.0" step="0.1" oninput="syncRangeNum(this,'atr_abnormal_multiplier_num')">
+      <input type="number" id="atr_abnormal_multiplier_num" min="1.5" max="4.0" value="2.0" step="0.1" onchange="syncNumRange(this,'atr_abnormal_multiplier')">
+      <span class="param-tip">ⓘ<div class="param-tip">当前ATR超过历史均值N倍时暂停交易。越小停手越频繁。建议：1.5-3.0</div></span>
+    </div>
+  </div>
+
+  <button onclick="resetToDefaults()" style="width:100%;margin-top:12px;padding:10px;border-radius:8px;background:var(--gold);color:var(--bg);border:none;font-weight:700;cursor:pointer;font-size:14px;">↻ 恢复默认参数</button>
+</div>
+
+<!-- ── Main Content ── -->
+<div id="main">
+
+  <!-- Charts Row -->
+  <div id="charts-row">
+    <div class="card" id="chart-container">
+      <div class="card-title"><span class="icon">📈</span> BTC/USDT 价格走势 & 技术指标</div>
+      <div style="position:relative;height:340px;">
+        <canvas id="priceChart"></canvas>
+      </div>
+      <div id="chart-legend" style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--sub);flex-wrap:wrap;">
+        <span>🟡 MA50</span><span>🟢 支撑位</span><span>🔴 压力位</span>
+        <span style="color:var(--green)">▲ 做多信号</span><span style="color:var(--red)">▼ 做空信号</span>
+        <span style="color:var(--orange)">━ 止损线</span>
+      </div>
+    </div>
+
+    <!-- Right: Position Visualizer -->
+    <div class="card">
+      <div class="card-title"><span class="icon">🎯</span> 持仓状态可视化</div>
+      <div id="positionStatus" style="text-align:center;padding:20px 0;color:var(--sub);">
+        ⏳ 等待入场信号...
+      </div>
+      <div id="pos-viz" style="display:none;"></div>
+      <div id="pos-details" style="font-size:12px;line-height:1.8;display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Status Row -->
+  <div id="status-row">
+    <!-- 趋势判定 -->
+    <div class="card">
+      <div class="card-title"><span class="icon">🧭</span> 趋势判定 (4H)</div>
+      <div class="status-item"><span class="status-label">趋势方向</span><span class="status-val neutral" id="st-trend">RANGE(震荡)</span></div>
+      <div class="status-item"><span class="status-label">道氏结构</span><span class="status-val" id="st-dow">—</span></div>
+      <div class="status-item"><span class="status-label">价格 vs MA50</span><span class="status-val" id="st-ma">—</span></div>
+      <div class="status-item"><span class="status-label">震幅</span><span class="status-val" id="st-range">—</span></div>
+      <div class="status-item"><span class="status-label">1H 一致性</span><span class="status-val" id="st-1h">—</span></div>
+      <div class="status-item"><span class="status-label">关键位验证</span><span class="status-val" id="st-level">—</span></div>
+    </div>
+
+    <!-- 信号状态 -->
+    <div class="card">
+      <div class="card-title"><span class="icon">⚡</span> 信号 & 执行</div>
+      <div class="status-item"><span class="status-label">入场周期</span><span class="status-val" id="st-entry-tf">5min</span></div>
+      <div class="status-item"><span class="status-label">K线形态</span><span class="status-val" id="st-candle">—</span></div>
+      <div class="status-item"><span class="status-label">成交量验证</span><span class="status-val" id="st-volume">—</span></div>
+      <div class="status-item"><span class="status-label">盈亏比</span><span class="status-val" id="st-rr">—</span></div>
+      <div class="status-item"><span class="status-label">ATR状态</span><span class="status-val" id="st-atr">—</span></div>
+      <div class="status-item"><span class="status-label">异常行情</span><span class="status-val" id="st-abnormal">—</span></div>
+    </div>
+
+    <!-- 交易记录 -->
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span> 信号日志</div>
+      <div id="signal-log">
+        <div class="log-entry info"><span class="log-time">--:--</span> 系统初始化完成...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Executed Trades -->
+  <div class="card" id="trades-card">
+    <div class="card-title"><span class="icon">📑</span> 已成交合约明细
+      <span style="margin-left:auto;font-size:12px;color:var(--sub);font-weight:600;" id="tradesSummary">共 0 笔 | 胜率 0% | 累计盈亏 +0.00%</span>
+    </div>
+    <div id="trades-filter">
+      <div class="filter-group">
+        <span class="label">方向</span>
+        <button class="filter-btn active" data-k="dir" data-v="ALL" onclick="setFilter('dir','ALL')">全部</button>
+        <button class="filter-btn" data-k="dir" data-v="LONG" onclick="setFilter('dir','LONG')">做多</button>
+        <button class="filter-btn" data-k="dir" data-v="SHORT" onclick="setFilter('dir','SHORT')">做空</button>
+      </div>
+      <div class="filter-group">
+        <span class="label">盈亏</span>
+        <button class="filter-btn active" data-k="pnl" data-v="ALL" onclick="setFilter('pnl','ALL')">全部</button>
+        <button class="filter-btn" data-k="pnl" data-v="WIN" onclick="setFilter('pnl','WIN')">盈利</button>
+        <button class="filter-btn" data-k="pnl" data-v="LOSS" onclick="setFilter('pnl','LOSS')">亏损</button>
+      </div>
+      <div class="export-group">
+        <button class="export-btn" onclick="exportCSV()">⬇ 导出CSV</button>
+        <button class="export-btn json" onclick="exportJSON()">⬇ 导出JSON</button>
+      </div>
+    </div>
+    <div style="max-height:240px;overflow-y:auto;">
+      <table id="trades-table">
+        <thead>
+          <tr>
+            <th>#</th><th>方向</th><th>入场价</th><th>平仓价</th>
+            <th>名义价值</th><th>杠杆</th>
+            <th>盈亏%</th><th>盈亏(USDT)</th><th>原因</th>
+            <th>持仓K线</th><th>开仓时间</th><th>平仓时间</th>
+          </tr>
+        </thead>
+        <tbody id="trades-body">
+          <tr><td colspan="12" style="text-align:center;color:var(--sub);padding:20px;">暂无已成交合约</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════
+// 策略参数 — 默认值（来自优化文档）
+// ═══════════════════════════════════════════
+const DEFAULT_PARAMS = {
+  big_trend_timeframe: '4h',
+  trend_lookback_bars: 20,
+  ma_trend_period: 50,
+  breakout_threshold_pct: 0.4,
+  range_threshold_pct: 2.5,
+  swing_lookback: 5,
+  price_tolerance_pct: 0.3,
+  max_levels_count: 4,
+  entry_timeframe: '5m',
+  wick_body_ratio: 2.0,
+  volume_multiplier: 1.2,
+  stop_loss_buffer_pct: 0.15,
+  min_risk_reward_ratio: 1.8,
+  single_trade_risk_pct: 1.0,
+  manual_position_size: false,
+  manual_size_usdt: 2750,
+  manual_leverage: 5,
+  trail_activate_pct: 0.8,
+  trail_ratio: 1.0,
+  peak_drawdown_pct: 0.4,
+  atr_abnormal_multiplier: 2.0,
+};
+
+let params = { ...DEFAULT_PARAMS };
+let simulationRunning = true;
+let tickIndex = 0;
+let accountCapital = 1000;
+let totalPnl = 0;
+let tradeCount = 0;
+
+// Position state (mirrors strategy_position.py logic)
+let position = null; // {type:'LONG'|'SHORT', entry, initialStop, trailStop, peak, activated, entryTime}
+let executedTrades = []; // 已成交合约明细 (最新在前)
+let tradeFilter = { dir: 'ALL', pnl: 'ALL' }; // 方向/盈亏筛选
+
+// ── 回放模式 (加载真实引擎 results.json) ──
+let replayMode = false;
+let replayData = null;
+let k4hData = [];          // 解析后的 4H K线 (含 open/high/low/close)
+let replayIndex = 0;
+let replayEquity = 0;
+let replayTradeCount = 0;
+let currentOpenIdx = -1;
+let currentOpenEntryT = '';
+let currentOpenQty = 0;
+let currentOpenNotional = 0;
+let simInterval = null;    // 主循环定时器
+
+// ═══════════════════════════════════════════
+// Read params from UI
+// ═══════════════════════════════════════════
+function readParams() {
+  const keys = Object.keys(DEFAULT_PARAMS);
+  keys.forEach(k => {
+    const el = document.getElementById(k);
+    if (!el) return;
+    if (el.type === 'checkbox') params[k] = el.checked;
+    else if (el.tagName === 'SELECT') params[k] = el.value;
+    else if (k.includes('timeframe')) params[k] = el.value;
+    else params[k] = parseFloat(el.value);
+  });
+}
+
+// Sync range slider and number input
+function syncRangeNum(range, numId) {
+  const numEl = document.getElementById(numId);
+  numEl.value = range.value;
+  onParamChange();
+}
+function syncNumRange(numEl, rangeId) {
+  const rangeEl = document.getElementById(rangeId);
+  rangeEl.value = numEl.value;
+  onParamChange();
+}
+function onParamChange() {
+  readParams();
+  updateChart();
+  addLog('info', `参数已更新`);
+}
+
+function toggleManualSize() {
+  const on = document.getElementById('manual_position_size').checked;
+  document.getElementById('manual-size-group').style.display = on ? 'block' : 'none';
+  document.getElementById('manualSizeHint').textContent = on ? '打开则使用指定仓位，忽略风险反算' : '关闭则按单笔风险反算';
+  readParams();
+}
+
+function updateSizeHint() {
+  const usdt = parseFloat(document.getElementById('manual_size_usdt').value) || 2750;
+  const refPrice = 50000; // 参考 BTC 价格估算合约张数
+  const qty = usdt / refPrice;
+  document.getElementById('sizeHint').textContent = '≈ ' + qty.toFixed(4) + ' 张合约 (按 BTC≈' + refPrice.toLocaleString() + ' 估算)';
+}
+
+// Toggle category panels
+function toggleCat(header) {
+  header.classList.toggle('open');
+  header.nextElementSibling.classList.toggle('show');
+}
+
+// Reset to defaults
+function resetToDefaults() {
+  params = { ...DEFAULT_PARAMS };
+  Object.keys(params).forEach(k => {
+    const el = document.getElementById(k);
+    if (!el) return;
+    el.value = params[k];
+    const numEl = document.getElementById(k + '_num');
+    if (numEl) numEl.value = params[k];
+  });
+  readParams();
+  addLog('info', '已恢复默认参数');
+  updateChart();
+}
+
+// ═══════════════════════════════════════════
+// Simulation Data Generation
+// ═══════════════════════════════════════════
+let allPrices = [];
+let allKlines4h = [];
+let allKlines5m = [];
+
+function generatePriceData() {
+  // Generate realistic BTC price data with trends, swings, and noise
+  const basePrice = 106000;
+  const prices = [];
+  const k4h = [];
+  const k5m = [];
+
+  // Generate 200 4H candles (~33 days of data)
+  let price = basePrice;
+  const swings = [
+    { dir: 1, len: 8, amp: 3000 },   // up
+    { dir: -1, len: 5, amp: 1800 },  // correction
+    { dir: 1, len: 12, amp: 5000 },  // strong up (HH, HL)
+    { dir: -1, len: 7, amp: 2500 },  // correction
+    { dir: 1, len: 6, amp: 2200 },   // up
+    { dir: -1, len: 4, amp: 1500 },  // small correction
+    { dir: 1, len: 10, amp: 4000 },  // rally
+    { dir: -1, len: 6, amp: 2800 },  // drop
+  ];
+
+  let swingIdx = 0;
+  let swingBar = 0;
+  let trend = 0;
+  let swingAmp = 0;
+  let swingLen = 0;
+
+  for (let i = 0; i < 200; i++) {
+    if (swingBar >= swingLen) {
+      if (swingIdx < swings.length) {
+        const s = swings[swingIdx];
+        trend = s.dir;
+        swingAmp = s.amp / s.len;
+        swingLen = s.len;
+      } else {
+        trend = (Math.random() > 0.5 ? 1 : -1);
+        swingAmp = 200 + Math.random() * 600;
+        swingLen = 3 + Math.floor(Math.random() * 10);
+      }
+      swingIdx++;
+      swingBar = 0;
+    }
+
+    const noise = (Math.random() - 0.5) * 400;
+    const trendMove = trend * swingAmp * (0.5 + Math.random() * 0.5);
+    price += trendMove + noise;
+
+    // Generate 4H candle
+    const high = price + Math.abs(trendMove) * 0.8 + Math.random() * 300;
+    const low = price - Math.abs(trendMove) * 0.6 - Math.random() * 300;
+    const open = price - trendMove * 0.3 + (Math.random() - 0.5) * 200;
+    const close = price;
+
+    k4h.push({
+      time: i, open, high, low, close,
+      volume: 500 + Math.random() * 1500
+    });
+
+    // Generate 5min candles within this 4H candle (48 per 4H)
+    let p5m = open;
+    for (let j = 0; j < 48; j++) {
+      const progress = j / 48;
+      const target = open + (close - open) * progress;
+      const microNoise = (Math.random() - 0.5) * 150;
+      p5m = target + microNoise;
+      const h5 = p5m + Math.random() * 200;
+      const l5 = p5m - Math.random() * 200;
+      const o5 = p5m + (Math.random() - 0.5) * 100;
+
+      k5m.push({
+        time: i * 48 + j,
+        open: o5, high: h5, low: l5, close: p5m,
+        volume: 50 + Math.random() * 200
+      });
+    }
+
+    swingBar++;
+  }
+
+  allPrices = prices;
+  allKlines4h = k4h;
+  allKlines5m = k5m;
+  return { k4h, k5m };
+}
+
+// ═══════════════════════════════════════════
+// Strategy Logic (JS port)
+// ═══════════════════════════════════════════
+
+function calcMA(data, period) {
+  if (data.length < period) return data.length > 0 ? data.reduce((a,b)=>a+b)/data.length : 0;
+  return data.slice(-period).reduce((a,b)=>a+b) / period;
+}
+
+function calcSwingLevels(klines, lookback = 5) {
+  if (klines.length < lookback * 2 + 1) return [[], []];
+  const highs = klines.map(k => k.high);
+  const lows = klines.map(k => k.low);
+  const swingHighs = [], swingLows = [];
+  for (let i = lookback; i < klines.length - lookback; i++) {
+    let isHigh = true, isLow = true;
+    for (let j = i - lookback; j <= i + lookback; j++) {
+      if (highs[j] > highs[i]) isHigh = false;
+      if (lows[j] < lows[i]) isLow = false;
+    }
+    if (isHigh) swingHighs.push(highs[i]);
+    if (isLow) swingLows.push(lows[i]);
+  }
+  // deduplicate close levels
+  const dedup = (arr) => {
+    if (!arr.length) return [];
+    const sorted = [...new Set(arr)].sort((a,b)=>a-b);
+    const res = [sorted[0]];
+    for (let i = 1; i < sorted.length; i++) {
+      if ((sorted[i] - res[res.length-1]) / res[res.length-1] > 0.005) res.push(sorted[i]);
+    }
+    return res;
+  };
+  return [dedup(swingLows), dedup(swingHighs).sort((a,b)=>b-a)];
+}
+
+function isBullishEngulfing(prev, curr) {
+  const prevBody = prev.close - prev.open;
+  const currBody = curr.open - curr.close;
+  return prevBody < 0 && currBody < 0 && curr.close > prev.open && curr.open < prev.close;
+}
+
+function isBearishEngulfing(prev, curr) {
+  const prevBody = prev.close - prev.open;
+  const currBody = curr.open - curr.close;
+  return prevBody > 0 && currBody > 0 && curr.open > prev.close && curr.close < prev.open;
+}
+
+function isHammer(kline, ratio) {
+  const isBull = kline.close > kline.open;
+  const body = Math.abs(kline.close - kline.open);
+  if (body === 0) return false;
+  const lowerWick = isBull ? kline.open - kline.low : kline.close - kline.low;
+  const upperWick = isBull ? kline.high - kline.close : kline.high - kline.open;
+  return lowerWick >= body * ratio && upperWick <= body * 0.5 && kline.close >= kline.high - body * 0.5;
+}
+
+function isShootingStar(kline, ratio) {
+  const isBear = kline.close < kline.open;
+  const body = Math.abs(kline.close - kline.open);
+  if (body === 0) return false;
+  const upperWick = isBear ? kline.open - kline.high : kline.close - kline.high;
+  const lowerWick = isBear ? kline.low - kline.open : kline.low - kline.close;
+  // upperWick is negative, make positive
+  const uwAbs = Math.abs(upperWick);
+  return uwAbs >= body * ratio && Math.abs(lowerWick) <= body * 0.5 && kline.close <= kline.low + body * 0.5;
+}
+
+function determineTrend(klines4h) {
+  const p = params;
+  const lookback = p.trend_lookback_bars;
+  const recent = klines4h.slice(-Math.min(lookback, klines4h.length));
+  if (recent.length < 5) return 'RANGE';
+
+  const highs = recent.map(k => k.high);
+  const lows = recent.map(k => k.low);
+  const closes = recent.map(k => k.close);
+  const ma50 = calcMA(closes, Math.min(p.ma_trend_period, closes.length));
+
+  // Find swing highs/lows
+  const swingHighs = [], swingLows = [];
+  for (let i = 2; i < recent.length - 2; i++) {
+    if (highs[i] === Math.max(...highs.slice(i-2, i+3))) swingHighs.push({idx:i, val:highs[i]});
+    if (lows[i] === Math.min(...lows.slice(i-2, i+3))) swingLows.push({idx:i, val:lows[i]});
+  }
+
+  if (swingHighs.length < 2 || swingLows.length < 2) {
+    // fallback: pure MA comparison
+    if (closes[closes.length-1] > ma50 * 1.02) return 'LONG';
+    if (closes[closes.length-1] < ma50 * 0.98) return 'SHORT';
+    return 'RANGE';
+  }
+
+  const last2H = swingHighs.slice(-2);
+  const last2L = swingLows.slice(-2);
+  const hasHH = last2H[1].val > last2H[0].val;
+  const hasHL = last2L[1].val > last2L[0].val;
+  const hasLH = last2H[1].val < last2H[0].val;
+  const hasLL = last2L[1].val < last2L[0].val;
+  const currentPrice = closes[closes.length - 1];
+
+  // Range check
+  const rangePct = ((Math.max(...highs) - Math.min(...lows)) / Math.min(...lows)) * 100;
+  if (rangePct < p.range_threshold_pct) return 'RANGE';
+
+  // Bullish
+  if (hasHH && hasHL && currentPrice > ma50) {
+    const lastImportantLow = last2L[0].val;
+    const recentLow = Math.min(...lows.slice(-3));
+    if (recentLow > lastImportantLow) return 'LONG';
+  }
+
+  // Bearish
+  if (hasLH && hasLL && currentPrice < ma50) {
+    const lastImportantHigh = last2H[0].val;
+    const recentHigh = Math.max(...highs.slice(-3));
+    if (recentHigh < lastImportantHigh) return 'SHORT';
+  }
+
+  return 'RANGE';
+}
+
+function evaluateSignal(klines4h, klines5m) {
+  const p = params;
+  if (klines5m.length < 2 || klines4h.length < 20) return null;
+
+  const trend = determineTrend(klines4h);
+  if (trend === 'RANGE') return { trend, signal: null };
+
+  const recent4h = klines4h.slice(-p.trend_lookback_bars);
+  const [supports, resistances] = calcSwingLevels(recent4h, p.swing_lookback);
+  if (!supports.length && !resistances.length) return { trend, signal: null, reason: '无有效关键位' };
+
+  const prev5m = klines5m[klines5m.length - 2];
+  const curr5m = klines5m[klines5m.length - 1];
+  const price = curr5m.close;
+
+  // Volume check
+  const volLookback = Math.min(20, klines5m.length - 2);
+  const avgVol = klines5m.slice(-volLookback - 1, -1).reduce((a,b) => a + b.volume, 0) / volLookback;
+  const volumeOk = p.volume_multiplier <= 0 || curr5m.volume >= avgVol * p.volume_multiplier;
+
+  if (trend === 'LONG') {
+    // Check support
+    let nearSupport = false;
+    let supportLevel = 0;
+    const tolerance = p.price_tolerance_pct / 100;
+    for (const s of supports.sort((a,b) => b-a)) {
+      if (Math.abs(price - s) / s <= tolerance) {
+        const breakoutThresh = p.breakout_threshold_pct / 100;
+        const lastCloses = recent4h.slice(-1).map(k => k.close);
+        if (lastCloses.every(c => c >= s * (1 - breakoutThresh))) {
+          nearSupport = true;
+          supportLevel = s;
+          break;
+        }
+      }
+    }
+    if (!nearSupport) return { trend, signal: null, reason: '未到达支撑区域' };
+
+    // Candlestick pattern
+    const engulf = isBullishEngulfing(prev5m, curr5m);
+    const hammer = isHammer(curr5m, p.wick_body_ratio);
+    if (!engulf && !hammer) return { trend, signal: null, reason: '无看涨K线信号' };
+    if (p.volume_multiplier > 0 && !volumeOk) return { trend, signal: null, reason: '成交量不足' };
+
+    const sl = curr5m.low * (1 - p.stop_loss_buffer_pct / 100);
+    const tp = resistances.length > 0 ? Math.min(...resistances) : price * 1.03;
+    const risk = price - sl;
+    const reward = tp - price;
+    const rr = risk > 0 ? reward / risk : 0;
+    if (rr < p.min_risk_reward_ratio) return { trend, signal: null, reason: `盈亏比不足(${rr.toFixed(2)})` };
+
+    return {
+      trend, signal: 'OPEN_LONG',
+      entryPrice: price, signalKline: curr5m,
+      stopLoss: sl, takeProfit: tp, riskReward: rr,
+      reason: `${engulf ? '看涨吞没' : '锤子线'} | 支撑${supportLevel.toFixed(0)}`,
+      supportLevel, nearestResistance: tp
+    };
+  }
+
+  if (trend === 'SHORT') {
+    let nearResistance = false;
+    let resistLevel = 0;
+    const tolerance = p.price_tolerance_pct / 100;
+    for (const r of resistances.sort((a,b) => a-b)) {
+      if (Math.abs(price - r) / r <= tolerance) {
+        const breakoutThresh = p.breakout_threshold_pct / 100;
+        const lastCloses = recent4h.slice(-1).map(k => k.close);
+        if (lastCloses.every(c => c <= r * (1 + breakoutThresh))) {
+          nearResistance = true;
+          resistLevel = r;
+          break;
+        }
+      }
+    }
+    if (!nearResistance) return { trend, signal: null, reason: '未到达压力区域' };
+
+    const engulf = isBearishEngulfing(prev5m, curr5m);
+    const star = isShootingStar(curr5m, p.wick_body_ratio);
+    if (!engulf && !star) return { trend, signal: null, reason: '无看跌K线信号' };
+    if (p.volume_multiplier > 0 && !volumeOk) return { trend, signal: null, reason: '成交量不足' };
+
+    const sl = curr5m.high * (1 + p.stop_loss_buffer_pct / 100);
+    const tp = supports.length > 0 ? Math.max(...supports) : price * 0.97;
+    const risk = sl - price;
+    const reward = price - tp;
+    const rr = risk > 0 ? reward / risk : 0;
+    if (rr < p.min_risk_reward_ratio) return { trend, signal: null, reason: `盈亏比不足(${rr.toFixed(2)})` };
+
+    return {
+      trend, signal: 'OPEN_SHORT',
+      entryPrice: price, signalKline: curr5m,
+      stopLoss: sl, takeProfit: tp, riskReward: rr,
+      reason: `${engulf ? '看跌吞没' : '流星线'} | 压力${resistLevel.toFixed(0)}`,
+      supportLevel: tp, nearestResistance: resistLevel
+    };
+  }
+
+  return { trend, signal: null };
+}
+
+// ═══════════════════════════════════════════
+// Position Tracking (JS port of strategy_position.py)
+// ═══════════════════════════════════════════
+
+function openPosition(type, entryPrice, signalKline, tpPrice) {
+  const p = params;
+  const slBuffer = p.stop_loss_buffer_pct / 100;
+  let initialStop;
+  if (type === 'LONG') {
+    initialStop = signalKline.low * (1 - slBuffer);
+  } else {
+    initialStop = signalKline.high * (1 + slBuffer);
+  }
+
+  // 仓位量计算：手动指定 或 按单笔风险反算
+  let qty, notional;
+  if (p.manual_position_size) {
+    qty = p.manual_size_usdt / entryPrice;
+    notional = p.manual_size_usdt;
+  } else {
+    const riskAmount = (p.single_trade_risk_pct / 100) * accountCapital;
+    const stopDist = type === 'LONG' ? entryPrice - initialStop : initialStop - entryPrice;
+    qty = stopDist > 0 ? riskAmount / stopDist : 0;
+    notional = qty * entryPrice;
+  }
+
+  position = {
+    type,
+    entryPrice,
+    initialStop,
+    trailStop: initialStop,
+    peak: entryPrice,      // peak price for LONG, trough for SHORT
+    activated: false,
+    tpPrice,
+    entryTime: new Date().toLocaleTimeString(),
+    entryIdx: tickIndex,
+    barsHeld: 0,
+    qty,
+    notional,
+  };
+
+  tradeCount++;
+  addLog('entry', `${type === 'LONG' ? '📈 开多' : '📉 开空'} @ ${entryPrice.toFixed(2)} | 止损:${initialStop.toFixed(2)} | 止盈:${tpPrice.toFixed(2)}`);
+}
+
+function updatePosition(currentPrice) {
+  if (!position) return null;
+
+  const p = params;
+  const activatePct = p.trail_activate_pct / 100;
+  const drawdownPct = p.peak_drawdown_pct / 100;
+  const trailRatio = p.trail_ratio;
+  position.barsHeld++;
+
+  if (position.type === 'LONG') {
+    // Update peak
+    if (currentPrice > position.peak) {
+      const newGain = currentPrice - position.peak;
+      position.peak = currentPrice;
+      if (position.activated) {
+        position.trailStop += newGain * trailRatio;
+      }
+    }
+
+    // Activation check
+    if (!position.activated) {
+      const profitPct = (currentPrice - position.entryPrice) / position.entryPrice;
+      if (profitPct >= activatePct) {
+        const totalGain = currentPrice - position.entryPrice;
+        position.trailStop = position.initialStop + totalGain * trailRatio;
+        if (position.trailStop < position.entryPrice) position.trailStop = position.entryPrice;
+        position.activated = true;
+        addLog('info', `🔓 追踪激活 | 浮盈${(profitPct*100).toFixed(2)}% | 止损→${position.trailStop.toFixed(2)}`);
+      }
+    }
+
+    // Exit checks
+    const drawdownExit = position.peak * (1 - drawdownPct);
+    if (!position.activated && currentPrice <= position.initialStop) {
+      return closePosition(currentPrice, '初始止损');
+    }
+    if (position.activated && currentPrice <= position.trailStop) {
+      return closePosition(currentPrice, '追踪止损');
+    }
+    if (position.activated && currentPrice <= drawdownExit) {
+      return closePosition(currentPrice, '峰值回撤止盈');
+    }
+  } else {
+    // SHORT position
+    if (currentPrice < position.peak) {
+      const newDrop = position.peak - currentPrice;
+      position.peak = currentPrice;
+      if (position.activated) {
+        position.trailStop -= newDrop * trailRatio;
+      }
+    }
+
+    if (!position.activated) {
+      const profitPct = (position.entryPrice - currentPrice) / position.entryPrice;
+      if (profitPct >= activatePct) {
+        const totalDrop = position.entryPrice - currentPrice;
+        position.trailStop = position.initialStop - totalDrop * trailRatio;
+        if (position.trailStop > position.entryPrice) position.trailStop = position.entryPrice;
+        position.activated = true;
+        addLog('info', `🔓 追踪激活(空) | 浮盈${(profitPct*100).toFixed(2)}% | 止损→${position.trailStop.toFixed(2)}`);
+      }
+    }
+
+    const drawupExit = position.peak * (1 + drawdownPct);
+    if (!position.activated && currentPrice >= position.initialStop) {
+      return closePosition(currentPrice, '初始止损');
+    }
+    if (position.activated && currentPrice >= position.trailStop) {
+      return closePosition(currentPrice, '追踪止损');
+    }
+    if (position.activated && currentPrice >= drawupExit) {
+      return closePosition(currentPrice, '谷值反弹止盈');
+    }
+  }
+
+  return { closed: false, state: position };
+}
+
+function closePosition(exitPrice, reason) {
+  const pnl = position.type === 'LONG'
+    ? (exitPrice - position.entryPrice) / position.entryPrice * accountCapital * 1  // simplified
+    : (position.entryPrice - exitPrice) / position.entryPrice * accountCapital * 1;
+
+  const pnlPct = position.type === 'LONG'
+    ? (exitPrice - position.entryPrice) / position.entryPrice * 100
+    : (position.entryPrice - exitPrice) / position.entryPrice * 100;
+
+  const emoji = pnl > 0 ? '🟢' : '🔴';
+  addLog('exit', `${emoji} 平${position.type === 'LONG' ? '多' : '空'}: ${reason} | 盈亏: ${pnl > 0 ? '+' : ''}${pnlPct.toFixed(2)}% | 持仓${position.barsHeld}根K线`);
+
+  totalPnl += pnlPct;
+  const result = { closed: true, pnl, pnlPct, reason, exitPrice };
+
+  // 记录已成交合约明细
+  executedTrades.unshift({
+    id: executedTrades.length + 1,
+    direction: position.type,
+    entryPrice: position.entryPrice,
+    exitPrice,
+    notional: position.notional || 0,
+    leverage: (position.notional || 0) / accountCapital,
+    pnlPct,
+    pnl,
+    reason,
+    barsHeld: position.barsHeld,
+    entryTime: position.entryTime,
+    exitTime: new Date().toLocaleTimeString(),
+  });
+  if (executedTrades.length > 100) executedTrades.pop();
+
+  position = null;
+  renderExecutedTrades();
+  return result;
+}
+
+// ═══════════════════════════════════════════
+// Render Executed Trades Table
+// ═══════════════════════════════════════════
+function renderExecutedTrades() {
+  const tbody = document.getElementById('trades-body');
+  const summaryEl = document.getElementById('tradesSummary');
+  if (!tbody) return;
+
+  // 应用筛选
+  const filtered = executedTrades.filter(t => {
+    if (tradeFilter.dir !== 'ALL' && t.direction !== tradeFilter.dir) return false;
+    if (tradeFilter.pnl === 'WIN' && t.pnl <= 0) return false;
+    if (tradeFilter.pnl === 'LOSS' && t.pnl >= 0) return false;
+    return true;
+  });
+
+  if (executedTrades.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--sub);padding:20px;">暂无已成交合约</td></tr>';
+    if (summaryEl) summaryEl.textContent = '共 0 笔 | 胜率 0% | 累计盈亏 +0.00%';
+    return;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--sub);padding:20px;">无匹配合约</td></tr>';
+    if (summaryEl) summaryEl.textContent = `共 ${executedTrades.length} 笔 | 筛选后 0 笔`;
+    return;
+  }
+
+  let wins = 0, totalPct = 0, totalPnl = 0;
+  const rows = filtered.map((t, idx) => {
+    if (t.pnl > 0) wins++;
+    totalPct += t.pnlPct;
+    totalPnl += t.pnl;
+    const dirClass = t.direction === 'LONG' ? 'dir-long' : 'dir-short';
+    const plClass = t.pnl >= 0 ? 'profit' : 'loss';
+    const sign = t.pnl >= 0 ? '+' : '';
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td class="${dirClass}">${t.direction === 'LONG' ? '做多' : '做空'}</td>
+      <td>${t.entryPrice.toFixed(2)}</td>
+      <td>${t.exitPrice.toFixed(2)}</td>
+      <td>${(t.notional || 0).toFixed(0)}</td>
+      <td>${(t.leverage || 0).toFixed(2)}x</td>
+      <td class="${plClass}">${sign}${t.pnlPct.toFixed(2)}%</td>
+      <td class="${plClass}">${sign}${t.pnl.toFixed(2)}</td>
+      <td style="text-align:right;color:var(--sub)">${t.reason}</td>
+      <td>${t.barsHeld}</td>
+      <td style="color:var(--sub)">${t.entryTime}</td>
+      <td style="color:var(--sub)">${t.exitTime}</td>
+    </tr>`;
+  }).join('');
+
+  tbody.innerHTML = rows;
+  const filteredWins = filtered.length > 0 ? (wins / filtered.length * 100).toFixed(0) : 0;
+  const signTotal = totalPct >= 0 ? '+' : '';
+  if (summaryEl) summaryEl.textContent =
+    `共 ${executedTrades.length} 笔 | 筛选 ${filtered.length} 笔 | 胜率 ${filteredWins}% | 累计盈亏 ${signTotal}${totalPct.toFixed(2)}%`;
+}
+
+function setFilter(key, val) {
+  tradeFilter[key] = val;
+  // 更新按钮 active 态
+  document.querySelectorAll(`#trades-filter .filter-btn[data-k="${key}"]`).forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-v') === val);
+  });
+  renderExecutedTrades();
+}
+
+function resetTradeFilter() {
+  tradeFilter = { dir: 'ALL', pnl: 'ALL' };
+  document.querySelectorAll('#trades-filter .filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-v') === 'ALL');
+  });
+}
+
+function exportCSV() {
+  const BOM = '\uFEFF';
+  const header = '序号,方向,入场价,平仓价,名义价值(USDT),杠杆,盈亏%,盈亏USDT,原因,持仓K线,开仓时间,平仓时间';
+  const rows = executedTrades.map((t, i) => {
+    return [i + 1, t.direction === 'LONG' ? '做多' : '做空',
+      t.entryPrice.toFixed(2), t.exitPrice.toFixed(2),
+      (t.notional || 0).toFixed(0),
+      (t.leverage || 0).toFixed(2) + 'x',
+      (t.pnl >= 0 ? '+' : '') + t.pnlPct.toFixed(2) + '%',
+      (t.pnl >= 0 ? '+' : '') + t.pnl.toFixed(2),
+      t.reason, t.barsHeld, t.entryTime, t.exitTime
+    ].join(',');
+  });
+  const csv = BOM + header + '\n' + rows.join('\n');
+  downloadFile(csv, 'btc-trades.csv', 'text/csv;charset=utf-8');
+}
+
+function exportJSON() {
+  const json = JSON.stringify(executedTrades, null, 2);
+  downloadFile(json, 'btc-trades.json', 'application/json');
+}
+
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════
+// Logging
+// ═══════════════════════════════════════════
+function addLog(type, msg) {
+  const log = document.getElementById('signal-log');
+  const now = new Date().toLocaleTimeString();
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${type}`;
+  entry.innerHTML = `<span class="log-time">${now}</span> ${msg}`;
+  log.insertBefore(entry, log.firstChild);
+  if (log.children.length > 100) log.removeChild(log.lastChild);
+}
+
+// ═══════════════════════════════════════════
+// Chart
+// ═══════════════════════════════════════════
+let chart;
+const chartCtx = document.getElementById('priceChart').getContext('2d');
+
+function initChart() {
+  chart = new Chart(chartCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: '价格',
+          data: [],
+          borderColor: '#22d3ee',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.1,
+          order: 1,
+        },
+        {
+          label: 'MA50',
+          data: [],
+          borderColor: '#f0b90b',
+          borderWidth: 1,
+          pointRadius: 0,
+          borderDash: [5, 3],
+          order: 2,
+        },
+        {
+          label: '支撑位',
+          data: [],
+          borderColor: '#00d4aa',
+          borderWidth: 1,
+          pointRadius: 0,
+          borderDash: [2, 2],
+          order: 3,
+        },
+        {
+          label: '压力位',
+          data: [],
+          borderColor: '#ff4d6a',
+          borderWidth: 1,
+          pointRadius: 0,
+          borderDash: [2, 2],
+          order: 3,
+        },
+        {
+          label: '止损线',
+          data: [],
+          borderColor: '#ff8c42',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          borderDash: [1, 1],
+          order: 4,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 200 },
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(26,29,46,0.95)',
+          titleColor: '#e1e4ed',
+          bodyColor: '#8b8fa3',
+          borderColor: '#2a2d3e',
+          borderWidth: 1,
+        },
+      },
+      scales: {
+        x: {
+          display: true,
+          grid: { color: 'rgba(42,45,62,0.3)' },
+          ticks: { color: '#8b8fa3', font: { size: 10 }, maxTicksLimit: 12 },
+        },
+        y: {
+          display: true,
+          position: 'right',
+          grid: { color: 'rgba(42,45,62,0.3)' },
+          ticks: { color: '#8b8fa3', font: { size: 10 }, callback: v => '$' + v.toLocaleString() },
+        },
+      },
+    },
+  });
+}
+
+function updateChart() {
+  if (!chart) initChart();
+
+  const k5m = allKlines5m;
+  const k4h = allKlines4h;
+  const p = params;
+
+  // Show last 200 5min candles on chart
+  const count = Math.min(200, k5m.length);
+  const display = k5m.slice(-count);
+
+  const labels = display.map((_, i) => {
+    if (i % 20 === 0) return `K${k5m.length - count + i}`;
+    return '';
+  });
+  const prices = display.map(k => k.close);
+
+  // MA50
+  const closes = prices;
+  const ma50 = [];
+  for (let i = 0; i < closes.length; i++) {
+    const start = Math.max(0, i - Math.min(p.ma_trend_period, i));
+    const slice = closes.slice(start, i + 1);
+    ma50.push(slice.reduce((a,b) => a+b) / slice.length);
+  }
+
+  // Support & Resistance levels
+  const [supports, resistances] = calcSwingLevels(k4h.slice(-p.trend_lookback_bars), p.swing_lookback);
+
+  // Trail stop line (if in position)
+  const trailLine = new Array(count).fill(null);
+  if (position) {
+    trailLine[count - 1] = position.trailStop;
+  }
+
+  chart.data.labels = labels;
+  chart.data.datasets[0].data = prices;
+  chart.data.datasets[1].data = ma50;
+
+  // Support as horizontal lines
+  const supData = new Array(count).fill(null);
+  if (supports.length > 0) supData.fill(supports[supports.length - 1]);
+  chart.data.datasets[2].data = supData;
+
+  const resData = new Array(count).fill(null);
+  if (resistances.length > 0) resData.fill(resistances[resistances.length - 1]);
+  chart.data.datasets[3].data = resData;
+
+  chart.data.datasets[4].data = trailLine;
+
+  chart.update('none');
+}
+
+// ═══════════════════════════════════════════
+// UI Update: Status Panels
+// ═══════════════════════════════════════════
+function updateStatusPanels(evalResult, currentPrice) {
+  const p = params;
+  const trend = evalResult?.trend || 'RANGE';
+
+  // Trend panel
+  document.getElementById('st-trend').textContent = trend;
+  document.getElementById('st-trend').className = 'status-val ' +
+    (trend === 'LONG' ? 'bullish' : trend === 'SHORT' ? 'bearish' : 'neutral');
+
+  const recent4h = allKlines4h.slice(-p.trend_lookback_bars);
+  const closes4h = recent4h.map(k => k.close);
+  const ma50 = calcMA(closes4h, p.ma_trend_period);
+  document.getElementById('st-ma').textContent =
+    `${currentPrice.toFixed(0)} vs ${ma50.toFixed(0)} (${currentPrice > ma50 ? '上方' : '下方'})`;
+  document.getElementById('st-ma').className = 'status-val ' + (currentPrice > ma50 ? 'bullish' : 'bearish');
+
+  const rangePct = ((Math.max(...recent4h.map(k=>k.high)) - Math.min(...recent4h.map(k=>k.low))) / Math.min(...recent4h.map(k=>k.low)) * 100).toFixed(2);
+  document.getElementById('st-range').textContent = `${rangePct}%`;
+  document.getElementById('st-range').className = 'status-val ' + (rangePct < p.range_threshold_pct ? 'neutral' : 'bullish');
+
+  document.getElementById('st-dow').textContent = trend === 'LONG' ? 'HH↑ HL↑' : trend === 'SHORT' ? 'LH↓ LL↓' : '无结构';
+  document.getElementById('st-dow').className = 'status-val ' + (trend === 'LONG' ? 'bullish' : trend === 'SHORT' ? 'bearish' : 'neutral');
+
+  document.getElementById('st-1h').textContent = trend !== 'RANGE' ? '一致 ✓' : '—';
+  document.getElementById('st-1h').className = 'status-val ' + (trend !== 'RANGE' ? 'bullish' : 'neutral');
+
+  document.getElementById('st-level').textContent = evalResult?.signal ? '通过 ✓' : (evalResult?.reason || '—');
+  document.getElementById('st-level').className = 'status-val ' + (evalResult?.signal ? 'bullish' : 'neutral');
+
+  // Signal panel
+  document.getElementById('st-entry-tf').textContent = p.entry_timeframe;
+  document.getElementById('st-candle').textContent = evalResult?.signal ?
+    (evalResult.reason.includes('吞没') ? '吞没形态 ✓' : '影线形态 ✓') : evalResult?.reason || '—';
+  document.getElementById('st-candle').className = 'status-val ' + (evalResult?.signal ? 'bullish' : 'neutral');
+
+  document.getElementById('st-volume').textContent = '—';
+  document.getElementById('st-rr').textContent = evalResult?.riskReward ? evalResult.riskReward.toFixed(2) : '—';
+  document.getElementById('st-rr').className = 'status-val ' + (evalResult?.riskReward >= p.min_risk_reward_ratio ? 'bullish' : 'bearish');
+
+  document.getElementById('st-atr').textContent = '正常';
+  document.getElementById('st-atr').className = 'status-val bullish';
+  document.getElementById('st-abnormal').textContent = '无';
+  document.getElementById('st-abnormal').className = 'status-val bullish';
+}
+
+// ═══════════════════════════════════════════
+// UI Update: Position Visualization
+// ═══════════════════════════════════════════
+function updatePositionViz(currentPrice) {
+  const statusDiv = document.getElementById('positionStatus');
+  const vizDiv = document.getElementById('pos-viz');
+  const detailsDiv = document.getElementById('pos-details');
+
+  if (!position) {
+    statusDiv.style.display = 'block';
+    statusDiv.innerHTML = '<div style="text-align:center;padding:30px 0;color:var(--sub);">⏳ 等待入场信号...<br><small style="color:var(--gold)">大周期定方向 + 关键位验证 + 5min触发</small></div>';
+    vizDiv.style.display = 'none';
+    detailsDiv.style.display = 'none';
+    return;
+  }
+
+  statusDiv.style.display = 'none';
+  vizDiv.style.display = 'block';
+  detailsDiv.style.display = 'block';
+
+  const pos = position;
+  const isLong = pos.type === 'LONG';
+  const floatPnl = isLong
+    ? ((currentPrice - pos.entryPrice) / pos.entryPrice * 100)
+    : ((pos.entryPrice - currentPrice) / pos.entryPrice * 100);
+
+  // Calculate visualization range
+  const priceRange = Math.abs(pos.entryPrice * 0.03); // 3% range
+  const minPrice = Math.min(
+    isLong ? pos.initialStop * 0.998 : pos.entryPrice * 0.985,
+    currentPrice * 0.985
+  );
+  const maxPrice = Math.max(
+    isLong ? pos.entryPrice * 1.015 : pos.initialStop * 1.002,
+    currentPrice * 1.015
+  );
+  const vizRange = maxPrice - minPrice;
+
+  function toX(p) { return ((p - minPrice) / vizRange * 100).toFixed(1); }
+
+  const currentX = toX(currentPrice);
+  const entryX = toX(pos.entryPrice);
+  const stopX = toX(pos.initialStop);
+  const tpX = toX(pos.tpPrice);
+  const trailX = toX(pos.trailStop);
+  const peakX = isLong ? toX(pos.peak) : toX(pos.peak);
+
+  vizDiv.innerHTML = `
+    <div class="pos-bar" style="bottom:50px;"></div>
+    <div class="pos-price" style="left:${currentX}%;bottom:30px;" title="当前价"></div>
+    <div class="pos-label price" style="left:${Math.min(Math.max(parseFloat(currentX),2),90)}%;top:0;color:var(--cyan)">当前 ${currentPrice.toFixed(2)}</div>
+    <div class="pos-entry" style="left:${entryX}%;" title="入场价"></div>
+    <div class="pos-label entry" style="left:${Math.min(Math.max(parseFloat(entryX),2),90)}%;top:22px;">入场 ${pos.entryPrice.toFixed(2)}</div>
+    <div class="pos-stop" style="left:${stopX}%;" title="初始止损"></div>
+    <div class="pos-label stop" style="left:${Math.min(Math.max(parseFloat(stopX),2),90)}%;top:12px;">初始止损 ${pos.initialStop.toFixed(2)}</div>
+    <div class="pos-tp" style="left:${tpX}%;" title="止盈目标"></div>
+    <div class="pos-label tp" style="left:${Math.min(Math.max(parseFloat(tpX),2),90)}%;top:32px;">止盈 ${pos.tpPrice.toFixed(2)}</div>
+    ${pos.activated ? `<div class="pos-trail" style="left:${trailX}%;" title="追踪止损"></div>
+    <div class="pos-label trail" style="left:${Math.min(Math.max(parseFloat(trailX),2),90)}%;top:42px;">追踪止损 ${pos.trailStop.toFixed(2)}</div>` : ''}
+    <div class="pos-peak" style="left:${peakX}%;" title="${isLong ? '持仓峰值' : '持仓谷值'}"></div>
+    <div class="pos-label peak" style="left:${Math.min(Math.max(parseFloat(peakX),2),90)}%;top:52px;">${isLong ? '峰值' : '谷值'} ${pos.peak.toFixed(2)}</div>
+  `;
+
+  detailsDiv.innerHTML = `
+    <div class="status-item"><span class="status-label">方向</span><span class="status-val ${isLong ? 'bullish' : 'bearish'}">${isLong ? '做多 LONG' : '做空 SHORT'}</span></div>
+    <div class="status-item"><span class="status-label">入场价</span><span class="status-val">${pos.entryPrice.toFixed(2)}</span></div>
+    <div class="status-item"><span class="status-label">仓位金额</span><span class="status-val ${(pos.notional||0) > 2000 ? 'bullish' : 'bearish'}">${(pos.notional || 0).toFixed(0)} USDT</span></div>
+    <div class="status-item"><span class="status-label">仓位杠杆</span><span class="status-val" style="color:var(--gold)">${pos.notional ? (pos.notional / accountCapital).toFixed(2) + 'x' : '—'}</span></div>
+    <div class="status-item"><span class="status-label">当前浮盈</span><span class="status-val ${floatPnl >= 0 ? 'bullish' : 'bearish'}">${floatPnl >= 0 ? '+' : ''}${floatPnl.toFixed(2)}%</span></div>
+    <div class="status-item"><span class="status-label">激活状态</span><span class="status-val"><span class="activated-badge ${pos.activated ? 'on' : 'off'}">${pos.activated ? '已激活 🔓' : '未激活 🔒'}</span></span></div>
+    <div class="status-item"><span class="status-label">追踪止损</span><span class="status-val" style="color:var(--orange)">${pos.trailStop.toFixed(2)}</span></div>
+    <div class="status-item"><span class="status-label">${isLong ? '持仓峰值' : '持仓谷值'}</span><span class="status-val" style="color:var(--purple)">${pos.peak.toFixed(2)}</span></div>
+    <div class="status-item"><span class="status-label">回撤${isLong ? '止盈' : '反弹止盈'}价</span><span class="status-val ${floatPnl >= 0 ? 'bullish' : 'bearish'}">${isLong ? (pos.peak * (1 - params.peak_drawdown_pct / 100)).toFixed(2) : (pos.peak * (1 + params.peak_drawdown_pct / 100)).toFixed(2)}</span></div>
+    <div class="status-item"><span class="status-label">持仓K线数</span><span class="status-val">${pos.barsHeld} 根</span></div>
+  `;
+}
+
+function updatePositionVizSimple(currentPrice) {
+  if (!position) {
+    document.getElementById('positionStatus').style.display = 'block';
+    document.getElementById('positionStatus').innerHTML = '<div style="text-align:center;padding:30px 0;color:var(--sub);">⏳ 等待入场信号...</div>';
+    document.getElementById('pos-viz').style.display = 'none';
+    document.getElementById('pos-details').style.display = 'none';
+    return;
+  }
+  document.getElementById('positionStatus').style.display = 'none';
+  document.getElementById('pos-viz').style.display = 'block';
+  document.getElementById('pos-details').style.display = 'block';
+  updatePositionViz(currentPrice);
+}
+
+// ═══════════════════════════════════════════
+// Top bar updates
+// ═══════════════════════════════════════════
+function updateTopBar(currentPrice) {
+  document.getElementById('capitalDisplay').textContent = accountCapital.toLocaleString('en-US', {minimumFractionDigits: 2});
+  const pnlEl = document.getElementById('pnlDisplay');
+  pnlEl.textContent = (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%';
+  pnlEl.style.color = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('tradeCount').textContent = tradeCount;
+}
+
+// ═══════════════════════════════════════════
+// Main Simulation Tick
+// ═══════════════════════════════════════════
+function tick() {
+  if (!simulationRunning) return;
+  if (replayMode) { replayTick(); return; }
+
+  readParams();
+  tickIndex++;
+
+  // Use historical data cyclically
+  const dataLen = allKlines5m.length;
+  const idx = tickIndex % (dataLen - 3);
+  if (idx < 50) return; // wait for enough data
+
+  const klines5mWindow = allKlines5m.slice(0, idx);
+  const klines4hWindow = allKlines4h.slice(0, Math.floor(idx / 48) + 1);
+  const currentPrice = klines5mWindow[klines5mWindow.length - 1]?.close || 0;
+
+  // Check position
+  if (position) {
+    const result = updatePosition(currentPrice);
+    if (result && result.closed) {
+      updatePositionVizSimple(currentPrice);
+      updateTopBar(currentPrice);
+      updateChart();
+      return;
+    }
+    updatePositionViz(currentPrice);
+  } else {
+    // Evaluate entry signal
+    const evalResult = evaluateSignal(klines4hWindow, klines5mWindow);
+    updateStatusPanels(evalResult, currentPrice);
+
+    if (evalResult && evalResult.signal) {
+      addLog('signal', `🔥 信号: ${evalResult.signal} | ${evalResult.reason} | 盈亏比:${evalResult.riskReward?.toFixed(2)}`);
+      openPosition(
+        evalResult.signal === 'OPEN_LONG' ? 'LONG' : 'SHORT',
+        evalResult.entryPrice,
+        evalResult.signalKline,
+        evalResult.takeProfit
+      );
+      updatePositionViz(currentPrice);
+    }
+  }
+
+  updateTopBar(currentPrice);
+  updateChart();
+}
+
+// ═══════════════════════════════════════════
+// Control Functions
+// ═══════════════════════════════════════════
+function toggleSimulation() {
+  simulationRunning = !simulationRunning;
+  const btn = document.getElementById('simBtn');
+  btn.textContent = simulationRunning ? '⏸ 暂停' : '▶ 运行';
+  btn.style.background = simulationRunning ? '' : 'var(--green)';
+  btn.style.color = simulationRunning ? '' : 'var(--bg)';
+  if (simulationRunning) addLog('info', '▶ 模拟继续运行');
+  else addLog('info', '⏸ 模拟已暂停');
+}
+
+function resetSimulation() {
+  if (replayMode) {
+    replayIndex = 0;
+    replayEquity = replayData.meta ? replayData.meta.capital : 1000;
+    replayTradeCount = 0;
+    currentOpenIdx = -1;
+    currentOpenEntryT = '';
+    currentOpenQty = 0;
+    currentOpenNotional = 0;
+    executedTrades = [];
+    document.getElementById('positionStatus').style.display = 'block';
+    document.getElementById('positionStatus').innerHTML = '<div style="text-align:center;padding:30px 0;color:var(--sub);">⏳ 等待入场信号...</div>';
+    document.getElementById('pos-viz').style.display = 'none';
+    document.getElementById('pos-details').style.display = 'none';
+    updateTopBarReplay(replayData.timeline[0].price);
+    updateChartReplay(replayData.timeline[0].price, 0, replayData.timeline[0]);
+    renderExecutedTrades();
+    simulationRunning = true;
+    const btn = document.getElementById('simBtn');
+    btn.textContent = '⏸ 暂停'; btn.style.background = ''; btn.style.color = '';
+    restartInterval();
+    return;
+  }
+
+  position = null;
+  executedTrades = [];
+  resetTradeFilter();
+  tickIndex = 0;
+  totalPnl = 0;
+  tradeCount = 0;
+  accountCapital = 1000;
+  generatePriceData();
+  document.getElementById('signal-log').innerHTML = '<div class="log-entry info"><span class="log-time">--:--</span> 系统已重置</div>';
+  document.getElementById('positionStatus').style.display = 'block';
+  document.getElementById('positionStatus').innerHTML = '<div style="text-align:center;padding:30px 0;color:var(--sub);">⏳ 等待入场信号...</div>';
+  document.getElementById('pos-viz').style.display = 'none';
+  document.getElementById('pos-details').style.display = 'none';
+  updateTopBar(0);
+  updateChart();
+  renderExecutedTrades();
+  addLog('info', '↺ 模拟已重置，参数恢复默认');
+}
+
+// ═══════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════
+// ═══════════════════════════════════════════
+// 回放模式 — 加载真实引擎 results.json
+// ═══════════════════════════════════════════
+// ── safeParse: 兼容 Python json.dump 产生的 Infinity 非标准值 ──
+function safeParse(text) {
+  return JSON.parse(text.replace(/\bInfinity\b/g, 'null'));
+}
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function loadJsonFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = safeParse(e.target.result);
+      startReplay(data);
+    } catch (err) {
+      addLog('exit', '⚠ JSON 解析失败: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function startReplay(data) {
+  if (!data || !Array.isArray(data.timeline) || !data.timeline.length) {
+    addLog('exit', '⚠ 加载失败: 无效的 results.json (缺少 timeline)');
+    return;
+  }
+  replayMode = true;
+  replayData = data;
+  k4hData = (data.k4h || []).map(k => ({ open: k[0], high: k[1], low: k[2], close: k[3], volume: 0 }));
+  replayIndex = 0;
+  replayEquity = data.meta ? data.meta.capital : 1000;
+  replayTradeCount = 0;
+  currentOpenIdx = -1;
+  currentOpenEntryT = '';
+  currentOpenQty = 0;
+  currentOpenNotional = 0;
+  executedTrades = [];          // 明细随平仓事件逐步揭示
+  resetTradeFilter();
+  renderExecutedTrades();
+
+  const badge = document.getElementById('modeBadge');
+  badge.textContent = 'REPLAY';
+  badge.className = 'mode-badge mode-live';
+  document.getElementById('connStatus').textContent = '真实引擎回放';
+  document.getElementById('exitReplayBtn').style.display = 'inline-block';
+
+  const s = data.stats || {};
+  const m = data.meta || {};
+  const rr = s.profit_factor != null ? (isFinite(s.profit_factor) ? s.profit_factor : '∞') : '—';
+  addLog('info', `📂 已加载真实引擎数据 | ${m.symbol || 'BTC'} | 初始 ${m.capital || 1000} USDT`);
+  addLog('info', `📊 共 ${s.total_trades || 0} 笔 | 胜率 ${s.win_rate || 0}% | 盈亏 ${s.total_pnl_pct != null ? (s.total_pnl_pct >= 0 ? '+' : '') + s.total_pnl_pct + '%' : '-'} | 盈亏比 ${rr} | 最大回撤 ${s.max_drawdown_pct != null ? s.max_drawdown_pct + '%' : '-'}`);
+  if (s.close_reasons) {
+    const parts = Object.entries(s.close_reasons).map(([k, v]) => `${k}:${v}`);
+    addLog('info', '🏁 平仓原因: ' + parts.join('  '));
+  }
+
+  position = null;
+  document.getElementById('signal-log').innerHTML = '<div class="log-entry info"><span class="log-time">--:--</span> 开始回放真实引擎数据...</div>';
+  document.getElementById('positionStatus').style.display = 'block';
+  document.getElementById('positionStatus').innerHTML = '<div style="text-align:center;padding:30px 0;color:var(--sub);">⏳ 等待入场信号...</div>';
+  document.getElementById('pos-viz').style.display = 'none';
+  document.getElementById('pos-details').style.display = 'none';
+  updateTopBarReplay(data.timeline[0].price);
+  updateChartReplay(data.timeline[0].price, 0, data.timeline[0]);
+
+  simulationRunning = true;
+  const btn = document.getElementById('simBtn');
+  btn.textContent = '⏸ 暂停'; btn.style.background = ''; btn.style.color = '';
+  restartInterval();
+}
+
+function exitReplay() {
+  replayMode = false;
+  replayData = null;
+  position = null;
+  executedTrades = [];
+  resetTradeFilter();
+  tickIndex = 0;
+  totalPnl = 0;
+  tradeCount = 0;
+  accountCapital = 1000;
+  generatePriceData();
+  const badge = document.getElementById('modeBadge');
+  badge.textContent = 'SIM';
+  badge.className = 'mode-badge mode-sim';
+  document.getElementById('connStatus').textContent = '模拟运行中';
+  document.getElementById('exitReplayBtn').style.display = 'none';
+  document.getElementById('signal-log').innerHTML = '<div class="log-entry info"><span class="log-time">--:--</span> 切换回内置实时模拟</div>';
+  renderExecutedTrades();
+  updateTopBar(0);
+  updateChart();
+  restartInterval();
+  simulationRunning = true;
+  const btn = document.getElementById('simBtn');
+  btn.textContent = '⏸ 暂停'; btn.style.background = ''; btn.style.color = '';
+}
+
+function restartInterval() {
+  const speedSelect = document.getElementById('speedSelect');
+  if (simInterval) clearInterval(simInterval);
+  simInterval = setInterval(tick, parseInt(speedSelect.value, 10));
+}
+
+function replayTick() {
+  const tl = replayData.timeline;
+  if (replayIndex >= tl.length) {
+    simulationRunning = false;
+    const btn = document.getElementById('simBtn');
+    btn.textContent = '▶ 回放完成';
+    btn.style.background = 'var(--green)';
+    btn.style.color = 'var(--bg)';
+    const last = tl[tl.length - 1];
+    addLog('info', `✅ 回放结束 | 共 ${replayTradeCount} 笔成交 | 期末权益 ${replayEquity.toFixed(2)} USDT`);
+    updateChartReplay(last.price, Math.floor((tl.length - 1) / 48), last);
+    updateTopBarReplay(last.price);
+    return;
+  }
+
+  const snap = tl[replayIndex];
+  const price = snap.price;
+  const i4h = Math.min(Math.floor(replayIndex / 48), Math.max(0, k4hData.length - 1));
+
+  if (snap.event && snap.event.indexOf('CLOSE') === 0) {
+    replayEquity += (snap.trade_pnl || 0);
+    const reason = snap.event.replace('CLOSE:', '');
+    const bars = currentOpenIdx >= 0 ? (replayIndex - currentOpenIdx) : 0;
+    executedTrades.unshift({
+      id: executedTrades.length + 1,
+      direction: snap.dir,
+      entryPrice: snap.entry,
+      exitPrice: snap.price,
+      notional: currentOpenNotional || 0,
+      leverage: currentOpenNotional > 0 ? currentOpenNotional / (replayData.meta ? replayData.meta.capital : 1000) : 0,
+      pnlPct: (snap.pnl || 0) * 100,
+      pnl: snap.trade_pnl || 0,
+      reason,
+      barsHeld: bars,
+      entryTime: currentOpenEntryT,
+      exitTime: snap.t,
+    });
+    if (executedTrades.length > 100) executedTrades.pop();
+    renderExecutedTrades();
+    currentOpenIdx = -1;
+    currentOpenEntryT = '';
+    currentOpenQty = 0;
+    currentOpenNotional = 0;
+  }
+
+  if (snap.event === 'OPEN' || snap.has_pos) {
+    if (snap.event === 'OPEN') {
+      currentOpenEntryT = snap.t;
+      currentOpenIdx = replayIndex;
+      replayTradeCount++;
+      // 按单笔风险反算仓位量（与真实引擎一致）
+      const cap = replayData.meta ? replayData.meta.capital : 1000;
+      const riskAmount = (params.single_trade_risk_pct / 100) * cap;
+      const stopDist = snap.dir === 'LONG' ? snap.entry - snap.initial_stop : snap.initial_stop - snap.entry;
+      currentOpenQty = stopDist > 0 ? riskAmount / stopDist : 0;
+      currentOpenNotional = currentOpenQty * snap.entry;
+    }
+    position = {
+      type: snap.dir,
+      entryPrice: snap.entry,
+      initialStop: snap.initial_stop,
+      trailStop: snap.trail != null ? snap.trail : snap.initial_stop,
+      peak: snap.peak != null ? snap.peak : snap.entry,
+      activated: !!snap.activated,
+      tpPrice: snap.tp,
+      entryTime: currentOpenEntryT,
+      barsHeld: currentOpenIdx >= 0 ? (replayIndex - currentOpenIdx) : 0,
+    };
+  } else {
+    position = null;
+  }
+
+  if (snap.event === 'OPEN') {
+    addLog('entry', `${snap.dir === 'LONG' ? '📈 开多' : '📉 开空'} @ ${snap.entry.toFixed(2)} | 止损:${snap.initial_stop.toFixed(2)} | 止盈:${snap.tp.toFixed(2)} | ${snap.signal_reason || ''}`);
+  } else if (snap.event && snap.event.indexOf('CLOSE') === 0) {
+    const reason = snap.event.replace('CLOSE:', '');
+    const pnl = snap.pnl != null ? snap.pnl : 0;
+    const emoji = pnl >= 0 ? '🟢' : '🔴';
+    addLog('exit', `${emoji} 平${snap.dir === 'LONG' ? '多' : '空'}: ${reason} | 浮盈 ${(pnl * 100).toFixed(2)}%`);
+  }
+
+  updateStatusPanelsReplay(snap, price, i4h);
+  updatePositionViz(price);
+  updateTopBarReplay(price);
+  updateChartReplay(price, i4h, snap);
+
+  replayIndex++;
+}
+
+function updateTopBarReplay(price) {
+  const cap = replayData.meta ? replayData.meta.capital : 1000;
+  document.getElementById('capitalDisplay').textContent = cap.toLocaleString('en-US', { minimumFractionDigits: 2 });
+  const pnlPct = (replayEquity - cap) / cap * 100;
+  const el = document.getElementById('pnlDisplay');
+  el.textContent = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%';
+  el.style.color = pnlPct >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('tradeCount').textContent = replayTradeCount;
+}
+
+function updateStatusPanelsReplay(snap, price, i4h) {
+  const trend = snap.trend || 'RANGE';
+  document.getElementById('st-trend').textContent = trend;
+  document.getElementById('st-trend').className = 'status-val ' + (trend === 'LONG' ? 'bullish' : trend === 'SHORT' ? 'bearish' : 'neutral');
+
+  const closes4h = k4hData.slice(0, i4h + 1).map(k => k.close);
+  const ma50 = calcMA(closes4h, 50);
+  document.getElementById('st-ma').textContent = `${price.toFixed(0)} vs ${ma50.toFixed(0)} (${price > ma50 ? '上方' : '下方'})`;
+  document.getElementById('st-ma').className = 'status-val ' + (price > ma50 ? 'bullish' : 'bearish');
+
+  const recent4h = k4hData.slice(Math.max(0, i4h - params.trend_lookback_bars + 1), i4h + 1);
+  let rangePct = 0;
+  if (recent4h.length) {
+    const hi = Math.max(...recent4h.map(k => k.high));
+    const lo = Math.min(...recent4h.map(k => k.low));
+    rangePct = (hi - lo) / lo * 100;
+  }
+  document.getElementById('st-range').textContent = rangePct.toFixed(2) + '%';
+  document.getElementById('st-range').className = 'status-val ' + (rangePct < params.range_threshold_pct ? 'neutral' : 'bullish');
+
+  document.getElementById('st-dow').textContent = trend === 'LONG' ? 'HH↑ HL↑' : trend === 'SHORT' ? 'LH↓ LL↓' : '无结构';
+  document.getElementById('st-dow').className = 'status-val ' + (trend === 'LONG' ? 'bullish' : trend === 'SHORT' ? 'bearish' : 'neutral');
+  document.getElementById('st-1h').textContent = trend !== 'RANGE' ? '一致 ✓' : '—';
+  document.getElementById('st-1h').className = 'status-val ' + (trend !== 'RANGE' ? 'bullish' : 'neutral');
+  document.getElementById('st-level').textContent = snap.has_pos ? '持仓中' : (snap.event === 'OPEN' ? '触发 ✓' : (snap.event && snap.event.indexOf('CLOSE') === 0 ? '已平仓' : '—'));
+  document.getElementById('st-level').className = 'status-val ' + (snap.has_pos || snap.event === 'OPEN' ? 'bullish' : 'neutral');
+
+  document.getElementById('st-entry-tf').textContent = '5min';
+  document.getElementById('st-candle').textContent = snap.event === 'OPEN' ? (snap.signal_reason || '吞没触发') : '—';
+  document.getElementById('st-candle').className = 'status-val ' + (snap.event === 'OPEN' ? 'bullish' : 'neutral');
+  document.getElementById('st-volume').textContent = '—';
+  if (snap.has_pos || snap.event === 'OPEN') {
+    const risk = snap.dir === 'LONG' ? snap.entry - snap.initial_stop : snap.initial_stop - snap.entry;
+    const reward = snap.dir === 'LONG' ? snap.tp - snap.entry : snap.entry - snap.tp;
+    const rr = risk > 0 ? reward / risk : 0;
+    document.getElementById('st-rr').textContent = rr.toFixed(2);
+    document.getElementById('st-rr').className = 'status-val ' + (rr >= params.min_risk_reward_ratio ? 'bullish' : 'bearish');
+  } else {
+    document.getElementById('st-rr').textContent = '—';
+    document.getElementById('st-rr').className = 'status-val';
+  }
+  document.getElementById('st-atr').textContent = '正常';
+  document.getElementById('st-atr').className = 'status-val bullish';
+  document.getElementById('st-abnormal').textContent = '无';
+  document.getElementById('st-abnormal').className = 'status-val bullish';
+}
+
+function updateChartReplay(price, i4h, snap) {
+  if (!chart) initChart();
+  const tl = replayData.timeline;
+  const windowSize = 200;
+  const startIdx = Math.max(0, replayIndex - windowSize + 1);
+  const window = tl.slice(startIdx, replayIndex + 1);
+  const labels = window.map((s, k) => (k % 20 === 0) ? 'K' + (startIdx + k) : '');
+  const prices = window.map(s => s.price);
+
+  const closes = prices;
+  const ma50 = [];
+  for (let i = 0; i < closes.length; i++) {
+    const start = Math.max(0, i - Math.min(params.ma_trend_period, i));
+    const slice = closes.slice(start, i + 1);
+    ma50.push(slice.reduce((a, b) => a + b) / slice.length);
+  }
+
+  const [supports, resistances] = calcSwingLevels(k4hData.slice(0, i4h + 1), params.swing_lookback);
+  let nearSup = null, nearRes = null;
+  for (const s of supports) if (s < price) nearSup = s;
+  for (const r of resistances) if (r > price) { nearRes = r; break; }
+  const supData = new Array(window.length).fill(null);
+  if (nearSup != null) supData.fill(nearSup);
+  const resData = new Array(window.length).fill(null);
+  if (nearRes != null) resData.fill(nearRes);
+
+  const trailLine = new Array(window.length).fill(null);
+  if (snap.has_pos || snap.event === 'OPEN') {
+    trailLine[window.length - 1] = (snap.trail != null ? snap.trail : snap.initial_stop);
+  }
+
+  chart.data.labels = labels;
+  chart.data.datasets[0].data = prices;
+  chart.data.datasets[1].data = ma50;
+  chart.data.datasets[2].data = supData;
+  chart.data.datasets[3].data = resData;
+  chart.data.datasets[4].data = trailLine;
+  chart.update('none');
+}
+
+// ═══════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  generatePriceData();
+  initChart();
+  updateChart();
+
+  const speedSelect = document.getElementById('speedSelect');
+  speedSelect.addEventListener('change', restartInterval);
+  restartInterval();
+
+  addLog('info', '🚀 交易系统面板启动 | 多周期共振 + 两阶段追踪止盈');
+  addLog('info', '📊 模拟数据已生成 | 200根4H + 9600根5min K线');
+  addLog('info', '⚙ 默认为优化参数，可在左侧面板调整');
+  addLog('info', '📂 点击「加载JSON」可回放真实引擎 results.json');
+
+  // 尝试自动加载同目录下的 results.json (http 服务下生效，file:// 下请手动加载)
+  fetch('./results.json')
+    .then(r => { if (!r.ok) throw new Error('not found'); return r.text(); })
+    .then(t => { startReplay(safeParse(t)); })
+    .catch(() => { /* 保持内置实时模拟 */ });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+version: "3.8"
+
+services:
+  btc-trader:
+    build: .
+    container_name: btc-trader
+    restart: unless-stopped
+
+    environment:
+      - TZ=Asia/Shanghai
+
+    env_file:
+      - .env
+
+    volumes:
+      # 持久化日志和数据库
+      - ./logs:/app/logs
+      - ./data:/app/data
+
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+
+    # 日志轮转
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "10"
+
+  # 可选: 监控面板 (Grafana + Prometheus)
+  # prometheus:
+  #   image: prom/prometheus
+  #   ...

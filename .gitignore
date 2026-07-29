@@ -1,0 +1,43 @@
+# 敏感文件
+.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 缓存
+data_cache/
+
+# 日志和输出
+logs/
+*.log
+data/*.db
+
+# 生成的模拟/回测数据（体积大，每次运行重新生成）
+results.json
+results_live.json
+backtest_results.json
+backtest_trend.json
+
+# 临时/诊断脚本
+diag.py
+trace.py
+_*.py
+
+# Docker
+.docker/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统
+.DS_Store
+Thumbs.db
